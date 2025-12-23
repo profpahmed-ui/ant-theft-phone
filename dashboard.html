@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8"/><title>Anti-Theft Dashboard</title></head><body>
+<h2>Anti-Theft - Demo Dashboard</h2>
+<p>This demo shows enrolled devices and last-known location (mock).</p>
+<div id="login">
+  <label>Email: <input id="email"/></label>
+  <button id="req">Request OTP</button>
+</div>
+<div id="app" style="display:none">
+  <h3>Devices</h3>
+  <ul id="devices"></ul>
+</div>
+<script>
+let demoToken=null, sessionToken=null;
+document.getElementById('req').onclick = async () =>{
+  const email = document.getElementById('email').value;
+  const r = await fetch('/auth/request-otp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email})});
+  const j = await r.json();
+  demoToken = j.demoToken;
+  alert('Demo OTP: 123456 (demo). Click OK to verify.');
+  const v = await fetch('/auth/verify-otp',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:demoToken, otp:'123456'})});
+  const j2 = await v.json();
+  sessionToken = j2.sessionToken;
+  document.getElementById('login').style.display='none';
+  document.getElementById('app').style.display='block';
+  loadDevices();
+};
+
+async function loadDevices(){
+  const r = await fetch('/devices',{headers:{'x-session':sessionToken}});
+  const j = await r.json();
+  const ul = document.getElementById('devices');
+  ul.innerHTML='';
+  j.devices.forEach(d => {
+    const li = document.createElement('li');
+    li.innerHTML = `<strong>${d.name}</strong> - last: ${d.lastLocation? JSON.stringify(d.lastLocation): 'none'}
+      <button onclick="send('${d.id}','ring')">Ring</button>
+      <button onclick="send('${d.id}','lock')">Lock</button>
+      <button onclick="send('${d.id}','wipe')">Wipe</button>
+      `;
+    ul.appendChild(li);
+  });
+}
+
+async function send(id, type){
+  const r = await fetch('/devices/'+id+'/command',{method:'POST',headers:{'content-type':'application/json','x-session':sessionToken},body:JSON.stringify({type, params:{}})});
+  const j = await r.json();
+  alert('Command queued: '+j.command.id);
+}
+</script>
+</body></html>
